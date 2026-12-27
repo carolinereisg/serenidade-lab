@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4 em Linha</title>
+<style>
+  :root { --fundo:#f4f1ec; --texto:#242a3a; --tabuleiro:#2f4b8f; --vazio:#f4f1ec; --p1:#d9483b; --p2:#f2b92c; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:system-ui,sans-serif; background:var(--fundo); color:var(--texto); min-height:100vh;
+         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:16px; }
+  h1 { font-size:1.8rem; }
+  .placar { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .jogador { display:flex; align-items:center; gap:8px; background:#fff; padding:8px 12px; border-radius:12px; border:3px solid transparent; }
+  .jogador.vez { border-color:var(--texto); }
+  .jogador input { width:8.5em; border:0; font:inherit; background:transparent; color:inherit; }
+  .ficha { width:20px; height:20px; border-radius:50%; flex:none; }
+  .c1 { background:var(--p1); }
+  .c2 { background:var(--p2); }
+  #status { font-size:1.15rem; font-weight:600; min-height:1.5em; text-align:center; }
+  #tabuleiro { display:grid; grid-template-columns:repeat(7,1fr); background:var(--tabuleiro); border-radius:14px; padding:8px;
+               width:min(100%, 520px, 80vh); }
+  .coluna { display:flex; flex-direction:column; border:0; background:transparent; cursor:pointer; border-radius:8px; }
+  .coluna:hover:not(:disabled), .coluna:focus-visible { background:rgba(255,255,255,.18); }
+  .coluna:disabled { cursor:default; }
+  .casa { display:block; aspect-ratio:1; padding:7%; }
+  .casa span { display:block; width:100%; height:100%; border-radius:50%; background:var(--vazio); }
+  .casa span.c1 { background:var(--p1); animation:cair .3s ease-in; }
+  .casa span.c2 { background:var(--p2); animation:cair .3s ease-in; }
+  .casa span.venceu { box-shadow:inset 0 0 0 5px #fff; }
+  @keyframes cair { from { transform:translateY(calc(var(--linha) * -115%)); } }
+  .botoes { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .botoes button { font:inherit; padding:10px 18px; border-radius:10px; border:2px solid var(--texto); background:#fff; color:var(--texto); cursor:pointer; }
+</style>
+</head>
+<body>
+  <h1>4 em Linha</h1>
+  <div class="placar">
+    <label class="jogador" id="j1"><span class="ficha c1"></span><input id="nome1" value="Jogador 1" maxlength="14" aria-label="Nome do jogador 1"><b id="pontos1">0</b></label>
+    <label class="jogador" id="j2"><span class="ficha c2"></span><input id="nome2" value="Jogador 2" maxlength="14" aria-label="Nome do jogador 2"><b id="pontos2">0</b></label>
+  </div>
+  <p id="status" aria-live="polite"></p>
+  <div id="tabuleiro"></div>
+  <div class="botoes">
+    <button id="nova">Nova partida</button>
+    <button id="zerar">Zerar placar</button>
+  </div>
+
+<script>
+const LINHAS = 6, COLUNAS = 7;
+const $ = id => document.getElementById(id);
+let grade, vez, fim, inicial = 1;
+const pontos = { 1: 0, 2: 0 };
+const nome = j => $('nome' + j).value.trim() || 'Jogador ' + j;
+
+const colunas = [];
+for (let c = 0; c < COLUNAS; c++) {
+  const botao = document.createElement('button');
+  botao.className = 'coluna';
+  botao.setAttribute('aria-label', 'Jogar na coluna ' + (c + 1));
+  for (let l = 0; l < LINHAS; l++) {
+    const casa = document.createElement('span');
+    casa.className = 'casa';
+    casa.appendChild(document.createElement('span'));
+    botao.appendChild(casa);
+  }
+  botao.onclick = () => jogar(c);
+  $('tabuleiro').appendChild(botao);
+  colunas.push(botao);
+}
+const ficha = (l, c) => colunas[c].children[l].firstChild;
+
+// Devolve as casas alinhadas (4 ou mais) que passam pela última jogada.
+function vitoria(l, c) {
+  const j = grade[l][c], casas = [];
+  for (const [dl, dc] of [[0,1], [1,0], [1,1], [1,-1]]) {
+    const linha = [[l, c]];
+    for (const s of [1, -1]) {
+      let y = l + dl * s, x = c + dc * s;
+      while (grade[y]?.[x] === j) { linha.push([y, x]); y += dl * s; x += dc * s; }
+    }
+    if (linha.length >= 4) casas.push(...linha);
+  }
+  return casas;
+}
+
+function jogar(c) {
+  if (fim) return;
+  let l = LINHAS - 1;
+  while (l >= 0 && grade[l][c]) l--;
+  if (l < 0) return;
+  grade[l][c] = vez;
+  ficha(l, c).style.setProperty('--linha', l + 1);
+  ficha(l, c).className = 'c' + vez;
+
+  const casas = vitoria(l, c);
+  if (casas.length) {
+    fim = true;
+    pontos[vez]++;
+    casas.forEach(([y, x]) => ficha(y, x).classList.add('venceu'));
+  } else if (grade[0].every(Boolean)) {
+    fim = true;
+    vez = 0;
+  } else {
+    vez = 3 - vez;
+  }
+  atualizar();
+}
+
+function atualizar() {
+  $('status').textContent = !fim ? 'Vez de ' + nome(vez)
+    : vez ? '🎉 ' + nome(vez) + ' venceu!' : 'Empate!';
+  for (const j of [1, 2]) {
+    $('j' + j).classList.toggle('vez', !fim && vez === j);
+    $('pontos' + j).textContent = pontos[j];
+  }
+  colunas.forEach((b, c) => b.disabled = fim || Boolean(grade[0][c]));
+}
+
+function novaPartida() {
+  grade = Array.from({ length: LINHAS }, () => Array(COLUNAS).fill(0));
+  colunas.forEach((_, c) => { for (let l = 0; l < LINHAS; l++) ficha(l, c).className = ''; });
+  vez = inicial;
+  inicial = 3 - inicial; // quem começa alterna a cada partida
+  fim = false;
+  atualizar();
+}
+
+$('nova').onclick = novaPartida;
+$('zerar').onclick = () => { pontos[1] = pontos[2] = 0; inicial = 1; novaPartida(); };
+$('nome1').oninput = $('nome2').oninput = atualizar;
+document.addEventListener('keydown', e => {
+  if (e.target.tagName !== 'INPUT' && e.key >= '1' && e.key <= '7') jogar(Number(e.key) - 1);
+});
+novaPartida();
+</script>
+</body>
+</html>
