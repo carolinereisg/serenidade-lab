@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Feira das Gemas</title>
+<meta name="claude:search" content="Jogo de tabuleiro digital em português em que mercadores juntam pedras preciosas, compram oficinas e disputam quem chega primeiro à meta de pontos. De 2 a 4 jogadores, contra o computador ou passando o aparelho. Gênero de Splendor.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#171a2b;--panel:#222740;--line:#39405f;--ink:#f3efe4;--mute:#a9adc4;--accent:#f0b94a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:12px}
+h1{font:700 22px Georgia,serif;margin:0;color:var(--accent)}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:14px 0 6px}
+button{font:inherit;cursor:pointer;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--accent);color:#231a04;border-color:var(--accent);font-weight:700}
+input,select{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.turn{background:var(--panel);border-radius:10px;padding:8px 12px;margin-top:8px;border-left:4px solid var(--accent)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}
+@media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr)}}
+.row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:6px}
+.card,.deck{aspect-ratio:5/7;border-radius:10px;padding:5px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;min-width:0}
+.card{background:#f4eee0;color:#231f18;border:3px solid transparent}
+.card.can{border-color:#35c27a;box-shadow:0 0 10px #35c27a88}
+.card .top{display:flex;justify-content:space-between;align-items:center}
+.pts{font:700 20px Georgia,serif}
+.cost{display:flex;flex-wrap:wrap;gap:3px}
+.deck{align-items:center;justify-content:center;text-align:center;background:repeating-linear-gradient(45deg,#2b3152,#2b3152 8px,#323962 8px,#323962 16px)}
+.empty{aspect-ratio:5/7;border:1px dashed var(--line);border-radius:10px}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:11px;padding:0 5px;font-weight:700;font-size:13px;border:1px solid #0004}
+.c0{background:#eef2f7;color:#222}.c1{background:#2565d8;color:#fff}.c2{background:#14875a;color:#fff}.c3{background:#c8324a;color:#fff}.c4{background:#2b2630;color:#fff}.c5{background:#f0b94a;color:#231a04}
+.gem{width:26px;height:26px;flex:none}
+.bank{display:flex;gap:8px;flex-wrap:wrap}
+.tok{display:flex;flex-direction:column;align-items:center;width:64px;padding:6px 2px;font-size:11px}
+.tok b{font-size:16px}
+.tok.sel{border-color:var(--accent);background:#4a3f22}
+.patrons{display:flex;gap:6px;flex-wrap:wrap}
+.patron{background:#3a2d52;border:1px solid #7a63a8;border-radius:10px;padding:6px 8px;min-width:112px}
+.player{background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px}
+.player.now{border-color:var(--accent)}
+.player .name{display:flex;justify-content:space-between;font-weight:700}
+.grid6{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px;text-align:center;font-size:12px}
+.res{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.res .card,.res .deck{width:74px;font-size:11px}
+.res .chip{min-width:18px;height:18px;font-size:11px}.res .gem{width:18px;height:18px}.res .pts{font-size:15px}
+#log{font-size:13px;color:var(--mute);max-height:150px;overflow:auto}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:14px;z-index:5}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:440px;width:100%;max-height:90vh;overflow:auto}
+.box .card{width:140px;margin:0 auto 10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:center}
+label{display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:8px}
+@media(max-width:520px){main{padding:8px}.row{gap:4px}.card,.deck{padding:3px}.pts{font-size:16px}.gem{width:20px;height:20px}.card .chip{min-width:18px;height:18px;font-size:11px;padding:0 3px}.tok{width:52px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>💎 Feira das Gemas</h1><div><button id="help">Regras</button> <button id="new">Nova partida</button></div></header>
+<div id="app"></div>
+</main>
+<div id="modal"></div>
+<script>
+const NAMES=['Quartzo','Safira','Esmeralda','Rubi','Ônix','Ouro'];
+const SHAPES=['12,2 22,12 12,22 2,12','7,2 17,2 22,9 12,22 2,9','7,2 17,2 22,7 22,17 17,22 7,22 2,17 2,7','12,2 21,8 18,21 6,21 3,8','12,1 22,7 22,17 12,23 2,17 2,7','12,2 15,9 22,9 16,14 18,22 12,17 6,22 8,14 2,9 9,9'];
+const FILL=['#dbe6f3','#3b7cf0','#1fae74','#e0445e','#4a4254','#f0b94a'];
+const gem=c=>`<svg class="gem" viewBox="0 0 24 24" role="img" aria-label="${NAMES[c]}"><polygon points="${SHAPES[c]}" fill="${FILL[c]}" stroke="#0007" stroke-width="1.2" stroke-linejoin="round"/><polygon points="${SHAPES[c]}" fill="#fff5" transform="translate(12 10) scale(.45) translate(-12 -12)"/></svg>`;
+const PLACES=[['Banca','Carroça','Tenda','Peneira','Bateia'],['Ourivesaria','Lapidação','Armazém','Caravana','Entreposto'],['Palácio','Galeão','Casa da Moeda','Cofre Real','Grande Mercado']];
+/* custo de cada carta, relativo à cor do bônus, e os pontos */
+const TPL=[
+ [['01111',0],['02110',0],['02020',0],['00300',0],['01022',0],['10013',0],['00201',0],['00040',1]],
+ [['03220',1],['20303',1],['04201',2],['00530',2],['00005',2],['60000',3]],
+ [['03353',3],['00070',4],['30063',4],['30007',5]]];
+const PATRONS=['A Rainha das Marés','O Cartógrafo','A Alquimista','O Capitão Velho','A Tecelã','O Astrônomo','A Embaixadora','O Relojoeiro','A Curandeira','O Colecionador'];
+const PATRON_COST=['44000','04400','00440','00044','40004','33300','03330','00333','30033','33003'];
+
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const five=()=>[0,0,0,0,0];
+let S=null,pick=[],timer=null;
+
+function newGame(players,target){
+  const decks=TPL.map((list,l)=>shuffle(list.flatMap(([t,p],k)=>[0,1,2,3,4].map(c=>{
+    const cost=five();[...t].forEach((v,i)=>cost[(c+i)%5]=+v);
+    return{l,c,p,cost,n:PLACES[l][(c+k)%5]}}))));
+  const n=players.length,q=n===2?4:n===3?5:7;
+  S={target,turn:0,phase:'play',last:false,log:[],
+    bank:[q,q,q,q,q,5],
+    decks,market:decks.map(d=>d.splice(0,4)),
+    patrons:shuffle(PATRONS.map((name,i)=>({name,cost:[...PATRON_COST[i]].map(Number)}))).slice(0,n+1),
+    players:players.map(p=>({...p,tok:[0,0,0,0,0,0],cards:[],res:[],patrons:[]}))};
+  pick=[];render();run();
+}
+const me=()=>S.players[S.turn];
+const bonus=p=>p.cards.reduce((b,c)=>(b[c.c]++,b),five());
+const score=p=>sum(p.cards.map(c=>c.p))+p.patrons.length*3;
+/* quanto se paga; devolve null se não der */
+function payment(p,card){
+  const b=bonus(p),pay=[0,0,0,0,0,0];
+  for(let i=0;i<5;i++){const need=Math.max(0,card.cost[i]-b[i]);pay[i]=Math.min(need,p.tok[i]);pay[5]+=need-pay[i]}
+  return pay[5]<=p.tok[5]?pay:null;
+}
+const say=t=>{S.log.unshift(t);S.log.length=Math.min(S.log.length,40)};
+function removeCard(where){
+  if(where.res!=null)return me().res.splice(where.res,1)[0];
+  const c=S.market[where.l][where.i];
+  S.market[where.l][where.i]=S.decks[where.l].shift()||null;
+  return c;
+}
+const cardAt=w=>w.res!=null?me().res[w.res]:S.market[w.l][w.i];
+
+function takeNeeded(){return Math.min(3,[0,1,2,3,4].filter(i=>S.bank[i]>0).length)}
+function validPick(cs){
+  if(cs.length===2&&cs[0]===cs[1])return S.bank[cs[0]]>=4;
+  return cs.length>0&&cs.length===takeNeeded()&&new Set(cs).size===cs.length&&cs.every(c=>S.bank[c]>0);
+}
+function doTake(cs){
+  cs.forEach(c=>{S.bank[c]--;me().tok[c]++});
+  say(`${me().name} pegou ${cs.map(c=>NAMES[c]).join(', ')}.`);endAction();
+}
+function doBuy(w){
+  const p=me(),c=cardAt(w),pay=payment(p,c);if(!pay)return;
+  pay.forEach((v,i)=>{p.tok[i]-=v;S.bank[i]+=v});
+  p.cards.push(removeCard(w));
+  say(`${p.name} comprou ${c.n} (${NAMES[c.c]}${c.p?`, ${c.p} pt`:''}).`);endAction();
+}
+function doReserve(w){
+  const p=me();if(p.res.length>=3)return;
+  let c;
+  if(w.deck!=null){c=S.decks[w.deck].shift();if(!c)return;c.hidden=true}else c=removeCard(w);
+  p.res.push(c);
+  if(S.bank[5]>0){S.bank[5]--;p.tok[5]++}
+  say(`${p.name} reservou ${c.hidden?'uma carta do baralho':c.n}.`);endAction();
+}
+function endAction(){
+  pick=[];
+  if(sum(me().tok)>10){S.phase='discard';render();run();return}
+  checkPatrons();
+}
+function discard(i){
+  const p=me();if(!p.tok[i])return;
+  p.tok[i]--;S.bank[i]++;
+  if(sum(p.tok)<=10){S.phase='play';checkPatrons()}else{render();run()}
+}
+function eligible(){const b=bonus(me());return S.patrons.map((x,i)=>x.cost.every((v,c)=>b[c]>=v)?i:-1).filter(i=>i>=0)}
+function checkPatrons(){
+  const e=eligible();
+  if(e.length>1&&!me().cpu){S.phase='patron';render();return}
+  if(e.length)visit(e[0]);else nextTurn();
+}
+function visit(i){
+  const x=S.patrons.splice(i,1)[0];me().patrons.push(x);
+  say(`${x.name} visitou ${me().name} (+3).`);S.phase='play';nextTurn();
+}
+function nextTurn(){
+  if(score(me())>=S.target&&!S.last){S.last=true;say(`${me().name} atingiu ${S.target} pontos: última rodada!`)}
+  S.turn=(S.turn+1)%S.players.length;
+  if(S.last&&S.turn===0)S.phase='over';
+  else if(!me().cpu&&S.players.filter(p=>!p.cpu).length>1)S.phase='handoff';
+  render();run();
+}
+
+/* ---------- computador ---------- */
+function choose(){
+  const p=me(),b=bonus(p),opts=[];
+  S.market.forEach((r,l)=>r.forEach((c,i)=>c&&opts.push({c,w:{l,i}})));
+  p.res.forEach((c,i)=>opts.push({c,w:{res:i}}));
+  for(const o of opts){
+    const miss=o.c.cost.map((v,i)=>Math.max(0,v-b[i]-p.tok[i]));
+    o.miss=miss;o.gap=Math.max(0,sum(miss)-p.tok[5]);
+    const patron=sum(S.patrons.map(x=>x.cost[o.c.c]>b[o.c.c]?1:0));
+    o.val=(o.c.p*(1+score(p)/S.target*2)+1.2+patron*.4)/(1+o.gap+Math.max(...miss)*.5);
+    if(score(p)+o.c.p>=S.target&&!o.gap)o.val+=100;
+  }
+  opts.sort((a,z)=>z.val-a.val);
+  const buy=opts.find(o=>payment(p,o.c));
+  if(buy&&(buy===opts[0]||buy.val>opts[0].val*.55))return{buy:buy.w};
+  const goal=opts[0];
+  const room=10-sum(p.tok);
+  const avail=[0,1,2,3,4].filter(i=>S.bank[i]>0);
+  if(goal&&room>=2){
+    const dbl=avail.find(i=>goal.miss[i]>=2&&S.bank[i]>=4);
+    if(dbl!=null&&goal.miss.filter(v=>v>0).length===1)return{take:[dbl,dbl]};
+  }
+  if(avail.length&&room>=takeNeeded()){
+    const want=i=>(goal?goal.miss[i]*10:0)+opts.slice(1,6).reduce((s,o)=>s+(o.miss[i]?o.val:0),0);
+    return{take:avail.sort((a,z)=>want(z)-want(a)).slice(0,takeNeeded())};
+  }
+  if(buy)return{buy:buy.w};
+  if(p.res.length<3){const t=opts.find(o=>o.w.res==null);if(t)return{reserve:t.w}}
+  if(avail.length)return{take:avail.slice(0,takeNeeded())};
+  return{pass:true};
+}
+function discardCpu(){
+  const t=me().tok;let best=0;
+  for(let i=1;i<5;i++)if(t[i]>t[best])best=i;
+  discard(t[best]?best:5);
+}
+function run(){
+  clearTimeout(timer);
+  if(!S||S.phase==='over'||!me().cpu)return;
+  timer=setTimeout(cpuMove,900);
+}
+function cpuMove(){
+  if(S.phase==='discard')return discardCpu();
+  const m=choose();
+  if(m.buy)doBuy(m.buy);else if(m.take)doTake(m.take);else if(m.reserve)doReserve(m.reserve);
+  else{say(`${me().name} passou a vez.`);nextTurn()}
+}
+
+/* ---------- tela ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const chips=cost=>cost.map((v,i)=>v?`<span class="chip c${i}" title="${NAMES[i]}">${v}</span>`:'').join('');
+const cardInner=c=>`<span class="top"><span class="pts">${c.p||''}</span>${gem(c.c)}</span><span style="font-size:11px;text-align:center;overflow:hidden">${c.n}</span><span class="cost">${chips(c.cost)}</span>`;
+const myTurn=()=>S.phase==='play'&&!me().cpu;
+
+function render(){
+  try{localStorage.setItem('feira-gemas',JSON.stringify(S))}catch(e){}
+  if(!S)return;
+  const p=me(),human=myTurn();
+  let status;
+  if(S.phase==='over')status='Fim de jogo.';
+  else if(S.phase==='discard'&&!p.cpu)status=`<b>${esc(p.name)}</b>, você tem ${sum(p.tok)} pedras. Toque nas suas pedras, abaixo, para devolver até ficar com 10.<div class="bank" style="margin-top:6px">${p.tok.map((v,i)=>v?`<button class="tok" data-discard="${i}">${gem(i)}<b>${v}</b>${NAMES[i]}</button>`:'').join('')}</div>`;
+  else if(p.cpu)status=`${esc(p.name)} está pensando…`;
+  else status=`Vez de <b>${esc(p.name)}</b>: pegue pedras, compre ou reserve uma carta.${S.last?' <b>Última rodada!</b>':''}`;
+
+  const market=[2,1,0].map(l=>`<div class="row"><button class="deck" data-deck="${l}" ${human&&S.decks[l].length&&p.res.length<3?'':'disabled'} aria-label="Reservar do baralho nível ${l+1}"><b>${'●'.repeat(l+1)}</b><small>${S.decks[l].length} cartas</small></button>${S.market[l].map((c,i)=>c?`<button class="card ${human&&payment(p,c)?'can':''}" data-card="${l},${i}">${cardInner(c)}</button>`:'<div class="empty"></div>').join('')}</div>`).join('');
+
+  const bank=S.bank.map((v,i)=>`<button class="tok ${pick.includes(i)?'sel':''}" data-bank="${i}" ${human&&v&&i<5?'':'disabled'}>${gem(i)}<b>${v-pick.filter(x=>x===i).length}</b>${NAMES[i]}</button>`).join('');
+
+  const players=S.players.map((q,k)=>{
+    const b=bonus(q),own=k===S.turn&&!q.cpu&&S.phase!=='handoff';
+    return `<div class="player ${k===S.turn?'now':''}"><div class="name"><span>${esc(q.name)}</span><span>${score(q)} / ${S.target} pts</span></div>
+    <div class="grid6">${q.tok.map((v,i)=>`<div>${gem(i)}<br><b>${v}</b> pedra${i<5?`<br><span class="chip c${i}" title="bônus de cartas">+${b[i]}</span>`:''}</div>`).join('')}</div>
+    <small>${q.cards.length} cartas · ${q.patrons.length} patronos · ${sum(q.tok)}/10 pedras</small>
+    <div class="res">${q.res.map((c,i)=>c.hidden&&!own?`<div class="deck" title="Reserva secreta">${'●'.repeat(c.l+1)}</div>`:`<button class="card ${own&&human&&payment(q,c)?'can':''}" data-res="${i}" ${own&&human?'':'disabled'}>${cardInner(c)}</button>`).join('')}</div></div>`}).join('');
+
+  $('app').innerHTML=`<div class="turn" aria-live="polite">${status}</div>
+  <h2>Patronos (3 pontos · exigem bônus de cartas)</h2>
+  <div class="patrons">${S.patrons.map(x=>`<div class="patron"><small>${x.name}</small><br>${chips(x.cost)}</div>`).join('')}</div>
+  <div class="cols"><div>
+  <h2>Feira</h2>${market}
+  <h2>Banco de pedras</h2><div class="bank">${bank}</div>
+  <div class="actions" style="justify-content:flex-start"><button class="main" id="take" ${human&&validPick(pick)?'':'disabled'}>Pegar pedras</button><button id="clear" ${pick.length?'':'disabled'}>Limpar</button>
+  <small style="align-self:center;color:var(--mute)">3 cores diferentes, ou 2 iguais (se houver 4+)</small></div>
+  </div><div><h2>Mercadores</h2>${players}<h2>Histórico</h2><div id="log">${S.log.map(esc).join('<br>')}</div></div></div>`;
+
+  if(S.phase==='over'){
+    const rank=[...S.players].sort((a,z)=>score(z)-score(a)||a.cards.length-z.cards.length);
+    const tie=rank[1]&&score(rank[1])===score(rank[0])&&rank[1].cards.length===rank[0].cards.length;
+    modal(`<h1>${tie?'Empate!':`🏆 ${esc(rank[0].name)} venceu!`}</h1>${rank.map(q=>`<p>${esc(q.name)}: <b>${score(q)} pts</b> (${q.cards.length} cartas)</p>`).join('')}<div class="actions"><button class="main" id="again">Jogar de novo</button></div>`);
+  }else if(S.phase==='handoff'){
+    modal(`<h1>Passe o aparelho</h1><p>Agora é a vez de <b>${esc(p.name)}</b>.</p><div class="actions"><button class="main" id="ready">Estou pronto(a)</button></div>`);
+  }else if(S.phase==='patron'){
+    modal(`<h1>Escolha um patrono</h1><div class="actions">${eligible().map(i=>`<button data-patron="${i}">${S.patrons[i].name}<br>${chips(S.patrons[i].cost)}</button>`).join('')}</div>`);
+  }else $('modal').innerHTML='';
+}
+function modal(h){$('modal').innerHTML=`<div class="modal"><div class="box" role="dialog" aria-modal="true">${h}</div></div>`}
+let sel=null;
+function openCard(w){
+  if(!myTurn())return;
+  sel=w;const c=cardAt(w),p=me(),pay=payment(p,c);
+  modal(`<div class="card">${cardInner(c)}</div><p style="text-align:center">Bônus permanente: <b>${NAMES[c.c]}</b><br>${pay?`Você paga: ${chips(pay.slice(0,5))}${pay[5]?` <span class="chip c5">${pay[5]}</span> ouro`:''}${sum(pay)?'':'nada (seus bônus cobrem)'}`:'Ainda faltam pedras.'}</p>
+  <div class="actions"><button class="main" id="buy" ${pay?'':'disabled'}>Comprar</button>${w.res==null?`<button id="reserve" ${p.res.length<3?'':'disabled'}>Reservar${S.bank[5]?' (+1 ouro)':''}</button>`:''}<button id="close">Voltar</button></div>`);
+}
+function setup(){
+  clearTimeout(timer);
+  const seat=(i,def)=>`<label>Jogador ${i} <select id="seat${i}">${[['cpu','Computador'],['human','Pessoa'],['none','Vazio']].filter(o=>i>2||o[0]!=='none').map(([v,t])=>`<option value="${v}" ${v===def?'selected':''}>${t}</option>`).join('')}</select></label>`;
+  modal(`<h1>Nova partida</h1><label>Seu nome <input id="myname" maxlength="16" value="Você"></label>${seat(2,'cpu')}${seat(3,'none')}${seat(4,'none')}
+  <label>Meta de pontos <select id="target"><option value="10">10 (rápida)</option><option value="15" selected>15 (padrão)</option><option value="20">20 (longa)</option></select></label>
+  <div class="actions"><button class="main" id="start">Começar</button>${S&&S.phase!=='over'?'<button id="back">Continuar a atual</button>':''}</div>`);
+}
+function start(){
+  const players=[{name:$('myname').value.trim()||'Você',cpu:false}],bots=['Dona Jade','Seu Berilo','Lady Opala'];
+  [2,3,4].forEach(i=>{const v=$('seat'+i).value;if(v!=='none')players.push({name:v==='cpu'?bots[i-2]:'Jogador '+i,cpu:v==='cpu'})});
+  newGame(players,+$('target').value);
+}
+const RULES=`<h1>Como jogar</h1><p>Vença juntando a meta de pontos. Na sua vez, faça <b>uma</b> ação:</p><ul>
+<li>Pegar 3 pedras de cores diferentes (menos, só se não houver 3 cores).</li><li>Pegar 2 da mesma cor, se houver 4 ou mais no banco.</li>
+<li>Comprar uma carta da feira ou das suas reservas.</li><li>Reservar uma carta (máximo 3) e ganhar 1 ouro, que vale qualquer cor.</li></ul>
+<p>Cada carta comprada dá um <b>bônus permanente</b>: um desconto de 1 pedra daquela cor. Ao juntar os bônus pedidos, um patrono visita você (+3).</p>
+<p>Limite de 10 pedras. Quando alguém atinge a meta, a rodada termina; no empate, vence quem tiver menos cartas.</p><div class="actions"><button class="main" id="back">Entendi</button></div>`;
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  const d=b.dataset,id=b.id;
+  if(id==='new')setup();
+  else if(id==='help'){clearTimeout(timer);modal(RULES)}
+  else if(id==='start')start();
+  else if(!S)setup();
+  else if(id==='back'){render();if(!S)setup();else run()}
+  else if(id==='again')setup();
+  else if(id==='ready'){S.phase='play';render()}
+  else if(id==='close')$('modal').innerHTML='';
+  else if(id==='buy'){$('modal').innerHTML='';doBuy(sel)}
+  else if(id==='reserve'){$('modal').innerHTML='';doReserve(sel)}
+  else if(id==='take'){if(myTurn()&&validPick(pick))doTake(pick)}
+  else if(id==='clear'){pick=[];render()}
+  else if(d.bank!=null){
+    const c=+d.bank,n=pick.filter(x=>x===c).length;
+    if(n===2)pick=[];
+    else if(n===1){if(pick.length===1&&S.bank[c]>=4)pick.push(c);else pick=pick.filter(x=>x!==c)}
+    else if(pick.length<3&&!(pick.length===2&&pick[0]===pick[1]))pick.push(c);
+    render();
+  }
+  else if(d.card){const[l,i]=d.card.split(',').map(Number);openCard({l,i})}
+  else if(d.res!=null)openCard({res:+d.res});
+  else if(d.deck!=null){if(myTurn())doReserve({deck:+d.deck})}
+  else if(d.discard!=null)discard(+d.discard);
+  else if(d.patron!=null)visit(+d.patron);
+});
+
+function boot(data){
+  S=data&&data.S||null;
+  if(!S)try{S=JSON.parse(localStorage.getItem('feira-gemas'))}catch(e){}
+  if(S){render();run()}else setup();
+}
+window.claude?.hot?.snapshot(()=>({S}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
